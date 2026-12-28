@@ -1,0 +1,6 @@
+{
+  "name": "Asas de Sol — Protótipo Flutter",
+  "description": "Protótipo jogável de jogo mobile arcade 2D desenvolvido com arquitetura Flutter e Flame, com ajustes de física em tempo real e exportação de código Dart.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
