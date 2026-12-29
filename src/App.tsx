@@ -1,12 +1,21 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Code2, Download, Gamepad2, Sliders, Sparkles } from 'lucide-react';
+import {
+  CodeBracketIcon,
+  ExportArrowIcon,
+  PlayChevronIcon,
+  TuningDialIcon,
+  WingCrestIcon,
+} from './components/GameIcons';
 import { MobileGameCanvas } from './components/MobileGameCanvas';
 import { CodeStack, WorkbenchPanels } from './components/WorkbenchPanels';
 import {
   DEFAULT_PHYSICS,
+  DEFAULT_UPGRADES,
   DEVICE_PRESETS,
   DevicePresetId,
+  GAME_MODES,
   GLIDER_SKINS,
+  GameModeId,
   GameState,
   GliderSkin,
   INITIAL_PROGRESS,
@@ -15,9 +24,10 @@ import {
   PhysicsConfig,
   PlayerProgress,
   RunSummary,
+  UpgradeDef,
   WorkbenchTab,
 } from './types/game';
-import { buildAndroidStudioBundleText } from './utils/androidStudioCodeGen';
+import { buildAndroidStudioZipBlob } from './utils/androidStudioCodeGen';
 import { buildExportBundleText } from './utils/flutterCodeGen';
 import { soundEngine } from './utils/sound';
 
@@ -39,6 +49,10 @@ function loadProgress(): PlayerProgress {
       completedMissionIds: Array.isArray(parsed.completedMissionIds)
         ? parsed.completedMissionIds
         : [],
+      upgrades: {
+        ...DEFAULT_UPGRADES,
+        ...(parsed.upgrades ?? {}),
+      },
     };
   } catch {
     return INITIAL_PROGRESS;
@@ -58,7 +72,8 @@ function loadPhysics(): PhysicsConfig {
 
 export default function App() {
   const [gameState, setGameState] = useState<GameState>('TITLE_MENU');
-  const [workbenchTab, setWorkbenchTab] = useState<WorkbenchTab>('hangar');
+  const [gameModeId, setGameModeId] = useState<GameModeId>('classic');
+  const [workbenchTab, setWorkbenchTab] = useState<WorkbenchTab>('code');
   const [codeStack, setCodeStack] = useState<CodeStack>('android_studio');
   const [mobileTab, setMobileTab] = useState<MobileNavTab>('play');
   const [devicePresetId, setDevicePresetId] = useState<DevicePresetId>('pixel9');
@@ -129,7 +144,8 @@ export default function App() {
             (m.metric === 'distance' && raw.distance >= m.target) ||
             (m.metric === 'shards' && raw.shards >= m.target) ||
             (m.metric === 'combo' && raw.maxCombo >= m.target) ||
-            (m.metric === 'nearMisses' && raw.nearMisses >= m.target);
+            (m.metric === 'nearMisses' && raw.nearMisses >= m.target) ||
+            (m.metric === 'portals' && raw.portalsPassed >= m.target);
 
           if (achieved) {
             newlyCompleted.push(m.id);
@@ -137,7 +153,10 @@ export default function App() {
           }
         }
 
-        const sunClearBonus = raw.reachedSun ? 15 : 0;
+        const modeDef = GAME_MODES.find((m) => m.id === raw.modeId) ?? GAME_MODES[0];
+        const nextSunStreak = raw.reachedSun ? prev.sunStreak + 1 : 0;
+        const sunClearBonus = raw.reachedSun ? 15 + Math.min(25, nextSunStreak * 5) : 0;
+        const earnedShards = Math.round(raw.shards * modeDef.shardBonusMultiplier);
 
         computedSummary = {
           ...raw,
@@ -149,8 +168,10 @@ export default function App() {
           ...prev,
           bestScore: Math.max(prev.bestScore, raw.score),
           bestDistance: Math.max(prev.bestDistance, raw.distance),
-          totalShards: prev.totalShards + raw.shards + bonusShards + sunClearBonus,
+          totalShards: prev.totalShards + earnedShards + bonusShards + sunClearBonus,
           gamesPlayed: prev.gamesPlayed + 1,
+          sunStreak: nextSunStreak,
+          bestStreak: Math.max(prev.bestStreak, nextSunStreak),
           completedMissionIds: [...prev.completedMissionIds, ...newlyCompleted],
         };
       });
@@ -195,28 +216,57 @@ export default function App() {
     [showToast]
   );
 
-  const handleDownloadBundle = useCallback(() => {
+  const handleBuyUpgrade = useCallback(
+    (upgrade: UpgradeDef) => {
+      setProgress((prev) => {
+        const currentLevel = prev.upgrades[upgrade.id] ?? 0;
+        if (currentLevel >= upgrade.maxLevel) return prev;
+        const cost = upgrade.costs[currentLevel];
+        if (prev.totalShards < cost) return prev;
+
+        soundEngine.playUnlock();
+        showToast(`${upgrade.name} evoluído para o Nível ${currentLevel + 1}`);
+        return {
+          ...prev,
+          totalShards: prev.totalShards - cost,
+          upgrades: {
+            ...prev.upgrades,
+            [upgrade.id]: currentLevel + 1,
+          },
+        };
+      });
+    },
+    [showToast]
+  );
+
+  const handleDownloadBundle = useCallback(async () => {
     soundEngine.playClick();
     const isAndroidStudio = codeStack === 'android_studio';
-    const content = isAndroidStudio
-      ? buildAndroidStudioBundleText(physics, selectedSkin)
-      : buildExportBundleText(physics, selectedSkin);
+    if (isAndroidStudio) {
+      const zipBlob = await buildAndroidStudioZipBlob(physics, selectedSkin);
+      const url = URL.createObjectURL(zipBlob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'AsasDeSol_AndroidStudio.zip';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showToast('Projeto Android Studio (.zip) com sprites exportado');
+      return;
+    }
+
+    const content = buildExportBundleText(physics, selectedSkin);
     const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = isAndroidStudio
-      ? 'asas_de_sol_android_studio_kotlin.txt'
-      : 'asas_de_sol_flutter_prototype.dart';
+    link.download = 'asas_de_sol_flutter_prototype.dart';
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
-    showToast(
-      isAndroidStudio
-        ? 'Projeto Android Studio (Kotlin) exportado'
-        : 'Protótipo Flutter exportado com sucesso'
-    );
+    showToast('Protótipo Flutter exportado com sucesso');
   }, [codeStack, physics, selectedSkin, showToast]);
 
   const handleDesktopNav = (target: MobileNavTab) => {
@@ -299,8 +349,8 @@ export default function App() {
               onClick={handleDownloadBundle}
               className="inline-flex h-9 items-center gap-2 rounded-lg bg-amber-500 px-4 text-xs font-semibold text-slate-950 hover:bg-amber-400 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-300"
             >
-              <Download className="h-3.5 w-3.5" />
-              <span>{codeStack === 'android_studio' ? 'Exportar Kotlin' : 'Exportar Dart'}</span>
+              <ExportArrowIcon className="h-3.5 w-3.5" />
+              <span>{codeStack === 'android_studio' ? 'Exportar .ZIP' : 'Exportar Dart'}</span>
             </button>
           </div>
         </div>
@@ -356,12 +406,17 @@ export default function App() {
               <MobileGameCanvas
                 gameState={gameState}
                 onGameStateChange={setGameState}
+                modeId={gameModeId}
+                onModeChange={setGameModeId}
                 physics={physics}
                 skin={selectedSkin}
                 progress={progress}
                 onToggleSound={handleToggleSound}
                 onRunFinished={handleRunFinished}
                 onOpenHangar={handleOpenHangarFromGame}
+                onSelectSkin={handleSelectSkin}
+                onUnlockSkin={handleUnlockSkin}
+                onBuyUpgrade={handleBuyUpgrade}
               />
             </div>
 
@@ -396,6 +451,7 @@ export default function App() {
               selectedSkin={selectedSkin}
               onSelectSkin={handleSelectSkin}
               onUnlockSkin={handleUnlockSkin}
+              onBuyUpgrade={handleBuyUpgrade}
               onDownloadBundle={handleDownloadBundle}
             />
           </section>
@@ -418,7 +474,7 @@ export default function App() {
               mobileTab === 'play' ? 'text-amber-400' : 'text-slate-400'
             }`}
           >
-            <Gamepad2 className="h-5 w-5" />
+            <PlayChevronIcon className="h-5 w-5" />
             <span>Jogar</span>
           </button>
 
@@ -433,7 +489,7 @@ export default function App() {
               mobileTab === 'physics' ? 'text-amber-400' : 'text-slate-400'
             }`}
           >
-            <Sliders className="h-5 w-5" />
+            <TuningDialIcon className="h-5 w-5" />
             <span>Física</span>
           </button>
 
@@ -448,7 +504,7 @@ export default function App() {
               mobileTab === 'hangar' ? 'text-amber-400' : 'text-slate-400'
             }`}
           >
-            <Sparkles className="h-5 w-5" />
+            <WingCrestIcon className="h-5 w-5" />
             <span>Loja</span>
           </button>
 
@@ -463,7 +519,7 @@ export default function App() {
               mobileTab === 'code' ? 'text-emerald-400' : 'text-slate-400'
             }`}
           >
-            <Code2 className="h-5 w-5" />
+            <CodeBracketIcon className="h-5 w-5" />
             <span>Android</span>
           </button>
         </div>

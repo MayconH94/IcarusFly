@@ -1,17 +1,19 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Check,
-  Code2,
-  Copy,
-  Download,
-  Lock,
-  RotateCcw,
-  ShieldCheck,
-  ShoppingBag,
-  Sliders,
-  Sparkles,
-  X,
-} from 'lucide-react';
+  AbilityMedallion,
+  CloseCrossIcon,
+  CodeBracketIcon,
+  CopySheetsIcon,
+  ExportArrowIcon,
+  ForgeEmblemIcon,
+  PadlockIcon,
+  RestartOrbitIcon,
+  SealCheckIcon,
+  TreasuryIcon,
+  TuningDialIcon,
+  VerifiedShieldIcon,
+  WingCrestIcon,
+} from './GameIcons';
 import {
   DEFAULT_PHYSICS,
   GLIDER_SKINS,
@@ -20,6 +22,8 @@ import {
   PHYSICS_PRESETS,
   PhysicsConfig,
   PlayerProgress,
+  UPGRADES,
+  UpgradeDef,
   WorkbenchTab,
 } from '../types/game';
 import { generateAndroidStudioFiles } from '../utils/androidStudioCodeGen';
@@ -40,6 +44,7 @@ interface WorkbenchPanelsProps {
   selectedSkin: GliderSkin;
   onSelectSkin: (skinId: string) => void;
   onUnlockSkin: (skin: GliderSkin) => void;
+  onBuyUpgrade: (upgrade: UpgradeDef) => void;
   onDownloadBundle: () => void;
   hideTabBar?: boolean;
 }
@@ -85,12 +90,14 @@ export const WorkbenchPanels: React.FC<WorkbenchPanelsProps> = ({
   selectedSkin,
   onSelectSkin,
   onUnlockSkin,
+  onBuyUpgrade,
   onDownloadBundle,
   hideTabBar = false,
 }) => {
-  const [selectedFileId, setSelectedFileId] = useState<string>('as_billing');
+  const [selectedFileId, setSelectedFileId] = useState<string>('as_store');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [icarusUrl, setIcarusUrl] = useState<string | null>(null);
+  const [hangarSection, setHangarSection] = useState<'skins' | 'upgrades'>('skins');
   const [skinFilter, setSkinFilter] = useState<'all' | 'free' | 'premium'>('all');
   const [pendingPurchaseSkin, setPendingPurchaseSkin] = useState<GliderSkin | null>(null);
 
@@ -195,7 +202,7 @@ export const WorkbenchPanels: React.FC<WorkbenchPanelsProps> = ({
                   : 'text-slate-300 hover:text-white'
               }`}
             >
-              <Sliders className="h-3.5 w-3.5" />
+              <TuningDialIcon className="h-3.5 w-3.5" />
               <span>Física e Missões</span>
             </button>
             <button
@@ -212,7 +219,7 @@ export const WorkbenchPanels: React.FC<WorkbenchPanelsProps> = ({
                   : 'text-slate-300 hover:text-white'
               }`}
             >
-              <Sparkles className="h-3.5 w-3.5" />
+              <WingCrestIcon className="h-3.5 w-3.5" />
               <span>Loja & Asas</span>
             </button>
             <button
@@ -231,7 +238,7 @@ export const WorkbenchPanels: React.FC<WorkbenchPanelsProps> = ({
                   : 'text-slate-300 hover:text-white'
               }`}
             >
-              <Code2 className="h-3.5 w-3.5" />
+              <CodeBracketIcon className="h-3.5 w-3.5" />
               <span>{codeStack === 'android_studio' ? 'Android Studio' : 'Código Flutter'}</span>
             </button>
           </div>
@@ -329,7 +336,7 @@ export const WorkbenchPanels: React.FC<WorkbenchPanelsProps> = ({
                 }}
                 className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-amber-400 transition-colors whitespace-nowrap shrink-0"
               >
-                <RotateCcw className="h-3.5 w-3.5" />
+                <RestartOrbitIcon className="h-3.5 w-3.5" />
                 <span>Restaurar Padrão</span>
               </button>
             </div>
@@ -473,7 +480,7 @@ export const WorkbenchPanels: React.FC<WorkbenchPanelsProps> = ({
                     <div className="shrink-0 text-right text-xs tabular-nums">
                       {done ? (
                         <span className="inline-flex items-center gap-1 font-medium text-emerald-400">
-                          <Check className="h-3.5 w-3.5" />
+                          <SealCheckIcon className="h-3.5 w-3.5" />
                           Concluída
                         </span>
                       ) : (
@@ -510,61 +517,182 @@ export const WorkbenchPanels: React.FC<WorkbenchPanelsProps> = ({
             </div>
           </div>
 
-          {/* Filter Tabs + Quick Link to BillingManager.kt */}
+          {/* Sub-section switch: Skins & Asas vs Oficina de Poderes */}
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div
-              role="tablist"
-              aria-label="Filtrar skins"
-              className="inline-flex items-center gap-1 rounded-lg bg-[#141A26] p-1 border border-slate-800/80"
-            >
-              {(
-                [
-                  { id: 'all', label: `Todas (${GLIDER_SKINS.length})` },
-                  {
-                    id: 'free',
-                    label: `Fragmentos (${GLIDER_SKINS.filter((s) => s.tier === 'free').length})`,
-                  },
-                  {
-                    id: 'premium',
-                    label: `Premium (${GLIDER_SKINS.filter((s) => s.tier === 'premium').length})`,
-                  },
-                ] as const
-              ).map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={skinFilter === item.id}
-                  onClick={() => {
-                    soundEngine.playClick();
-                    setSkinFilter(item.id);
-                  }}
-                  className={`rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
-                    skinFilter === item.id
-                      ? 'bg-slate-800 text-white'
-                      : 'text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  {item.label}
-                </button>
-              ))}
+            <div className="inline-flex items-center gap-1 rounded-lg bg-[#141A26] p-1 border border-slate-800/80">
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setHangarSection('skins');
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+                  hangarSection === 'skins'
+                    ? 'bg-amber-500 text-slate-950 font-semibold'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <WingCrestIcon className="h-3.5 w-3.5" />
+                <span>Skins & Asas</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setHangarSection('upgrades');
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+                  hangarSection === 'upgrades'
+                    ? 'bg-amber-500 text-slate-950 font-semibold'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <ForgeEmblemIcon className="h-3.5 w-3.5" />
+                <span>Oficina de Poderes</span>
+              </button>
             </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.playClick();
-                onCodeStackChange('android_studio');
-                setSelectedFileId('as_billing');
-                onTabChange('code');
-              }}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-400 hover:text-emerald-300 transition-colors whitespace-nowrap shrink-0"
-            >
-              <Code2 className="h-3.5 w-3.5" />
-              <span>Ver BillingManager.kt</span>
-            </button>
+            {hangarSection === 'skins' ? (
+              <div className="flex flex-wrap items-center gap-3">
+                <div
+                  role="tablist"
+                  aria-label="Filtrar skins"
+                  className="inline-flex items-center gap-1 rounded-lg bg-[#141A26] p-1 border border-slate-800/80"
+                >
+                  {(
+                    [
+                      { id: 'all', label: `Todas (${GLIDER_SKINS.length})` },
+                      {
+                        id: 'free',
+                        label: `Fragmentos (${GLIDER_SKINS.filter((s) => s.tier === 'free').length})`,
+                      },
+                      {
+                        id: 'premium',
+                        label: `Premium (${GLIDER_SKINS.filter((s) => s.tier === 'premium').length})`,
+                      },
+                    ] as const
+                  ).map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={skinFilter === item.id}
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setSkinFilter(item.id);
+                      }}
+                      className={`rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+                        skinFilter === item.id
+                          ? 'bg-slate-800 text-white'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    onCodeStackChange('android_studio');
+                    setSelectedFileId('as_billing');
+                    onTabChange('code');
+                  }}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-400 hover:text-emerald-300 transition-colors whitespace-nowrap shrink-0"
+                >
+                  <CodeBracketIcon className="h-3.5 w-3.5" />
+                  <span>BillingManager.kt</span>
+                </button>
+              </div>
+            ) : (
+              <span className="text-xs text-slate-400">
+                Melhorias permanentes aplicadas na hora em todo voo
+              </span>
+            )}
           </div>
 
+          {hangarSection === 'upgrades' && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {UPGRADES.map((up) => {
+                const level = progress.upgrades[up.id] ?? 0;
+                const isMax = level >= up.maxLevel;
+                const nextCost = isMax ? 0 : up.costs[level];
+                const canAfford = !isMax && progress.totalShards >= nextCost;
+
+                return (
+                  <div
+                    key={up.id}
+                    className={`flex flex-col justify-between rounded-2xl p-5 border transition-colors ${
+                      isMax
+                        ? 'bg-[#15221D] border-emerald-500/45'
+                        : 'bg-[#141A26] border-slate-800/80 hover:border-amber-500/40'
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-center gap-3.5">
+                          <AbilityMedallion id={up.id} size="md" />
+                          <div>
+                            <h3 className="font-display text-base font-semibold text-white">
+                              {up.name}
+                            </h3>
+                            <p className="mt-0.5 text-xs text-slate-400">{up.subtitle}</p>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="mt-4 flex items-center gap-1.5">
+                        {Array.from({ length: up.maxLevel }).map((_, idx) => (
+                          <div
+                            key={idx}
+                            className={`h-1.5 flex-1 rounded-full ${
+                              idx < level ? 'bg-amber-400' : 'bg-slate-800'
+                            }`}
+                          />
+                        ))}
+                        <span className="ml-2 font-mono text-[11px] text-slate-300 tabular-nums">
+                          {isMax ? 'MÁX' : `Nv. ${level}/${up.maxLevel}`}
+                        </span>
+                      </div>
+
+                      <div className="mt-2.5 text-[11px] text-amber-200/90">
+                        {up.effectPerLevel}
+                      </div>
+                    </div>
+
+                    <div className="mt-5 pt-4 border-t border-slate-800/70 flex items-center justify-between gap-3">
+                      <span className="font-mono text-xs text-slate-300 tabular-nums">
+                        {isMax ? 'Evolução completa' : `${nextCost} fragmentos`}
+                      </span>
+                      {isMax ? (
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-400">
+                          <SealCheckIcon className="h-3.5 w-3.5" />
+                          No Máximo
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={!canAfford}
+                          onClick={() => onBuyUpgrade(up)}
+                          className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-4 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                            canAfford
+                              ? 'bg-amber-500 text-slate-950 hover:bg-amber-400'
+                              : 'bg-slate-800/80 text-slate-500 cursor-not-allowed'
+                          }`}
+                        >
+                          <span>Evoluir</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {hangarSection === 'skins' && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {filteredSkins.map((skin) => {
               const unlocked = progress.unlockedSkins.includes(skin.id);
@@ -662,7 +790,7 @@ export const WorkbenchPanels: React.FC<WorkbenchPanelsProps> = ({
                         }}
                         className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-400 px-3.5 text-xs font-semibold text-slate-950 hover:bg-emerald-300 transition-colors whitespace-nowrap shrink-0"
                       >
-                        <ShoppingBag className="h-3.5 w-3.5" />
+                        <TreasuryIcon className="h-3.5 w-3.5" />
                         <span>Comprar · {skin.priceBrl}</span>
                       </button>
                     ) : (
@@ -676,7 +804,7 @@ export const WorkbenchPanels: React.FC<WorkbenchPanelsProps> = ({
                             : 'bg-slate-800/80 text-slate-500 cursor-not-allowed'
                         }`}
                       >
-                        <Lock className="h-3.5 w-3.5" />
+                        <PadlockIcon className="h-3.5 w-3.5" />
                         <span>Desbloquear</span>
                       </button>
                     )}
@@ -685,6 +813,7 @@ export const WorkbenchPanels: React.FC<WorkbenchPanelsProps> = ({
               );
             })}
           </div>
+          )}
         </div>
       )}
 
@@ -748,8 +877,10 @@ export const WorkbenchPanels: React.FC<WorkbenchPanelsProps> = ({
                     : 'bg-sky-400 hover:bg-sky-300'
                 }`}
               >
-                <Download className="h-3.5 w-3.5" />
-                <span>Baixar Projeto</span>
+                <ExportArrowIcon className="h-3.5 w-3.5" />
+                <span>
+                  {codeStack === 'android_studio' ? 'Baixar .ZIP Completo' : 'Baixar Projeto'}
+                </span>
               </button>
             </div>
           </div>
@@ -800,12 +931,12 @@ export const WorkbenchPanels: React.FC<WorkbenchPanelsProps> = ({
                 >
                   {copiedId === activeFile.id ? (
                     <>
-                      <Check className="h-3.5 w-3.5 text-emerald-400" />
+                      <SealCheckIcon className="h-3.5 w-3.5 text-emerald-400" />
                       <span className="text-emerald-300">Copiado</span>
                     </>
                   ) : (
                     <>
-                      <Copy className="h-3.5 w-3.5" />
+                      <CopySheetsIcon className="h-3.5 w-3.5" />
                       <span>Copiar</span>
                     </>
                   )}
@@ -815,7 +946,7 @@ export const WorkbenchPanels: React.FC<WorkbenchPanelsProps> = ({
                   onClick={handleDownloadSingleFile}
                   className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-slate-800/70 px-3 text-xs font-medium text-slate-200 border border-slate-700/70 hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
                 >
-                  <Download className="h-3.5 w-3.5" />
+                  <ExportArrowIcon className="h-3.5 w-3.5" />
                   <span>Baixar</span>
                 </button>
               </div>
@@ -832,21 +963,21 @@ export const WorkbenchPanels: React.FC<WorkbenchPanelsProps> = ({
           {codeStack === 'android_studio' ? (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1 text-xs">
               <div className="rounded-xl bg-[#141A26] p-4 border border-slate-800/80">
-                <div className="font-semibold text-slate-200">01. Novo Projeto</div>
+                <div className="font-semibold text-slate-200">01. Extrair e Abrir</div>
                 <p className="mt-1.5 text-slate-400">
-                  No Android Studio escolha <span className="font-mono text-emerald-300">Empty Activity</span> (Compose, Kotlin DSL).
+                  Baixe o <span className="font-mono text-emerald-300">.ZIP</span> (já inclui sprites em <span className="font-mono text-emerald-300">res/drawable</span>) e abra no Android Studio.
                 </p>
               </div>
               <div className="rounded-xl bg-[#141A26] p-4 border border-slate-800/80">
-                <div className="font-semibold text-slate-200">02. Colar Arquivos</div>
+                <div className="font-semibold text-slate-200">02. SKUs na Play Console</div>
                 <p className="mt-1.5 text-slate-400">
-                  Substitua <span className="font-mono text-emerald-300">build.gradle.kts</span>, Manifest e adicione os 4 arquivos <span className="font-mono text-emerald-300">.kt</span> (inclui Play Billing).
+                  Cadastre <span className="font-mono text-emerald-300">sku_icarus_phoenix</span>, <span className="font-mono text-emerald-300">astral</span> e <span className="font-mono text-emerald-300">helios</span> em Produtos no app.
                 </p>
               </div>
               <div className="rounded-xl bg-[#141A26] p-4 border border-slate-800/80">
-                <div className="font-semibold text-slate-200">03. Executar / APK</div>
+                <div className="font-semibold text-slate-200">03. Gerar .AAB Assinado</div>
                 <p className="mt-1.5 font-mono text-[11px] text-emerald-300">
-                  ./gradlew assembleRelease
+                  Build → Generate Signed App Bundle (.aab)
                 </p>
               </div>
             </div>
@@ -885,7 +1016,7 @@ export const WorkbenchPanels: React.FC<WorkbenchPanelsProps> = ({
           <div className="w-full max-w-md rounded-2xl bg-[#131926] border border-slate-700/90 shadow-2xl overflow-hidden">
             <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
               <div className="flex items-center gap-2 text-xs font-semibold text-emerald-400">
-                <ShieldCheck className="h-4 w-4" />
+                <VerifiedShieldIcon className="h-4 w-4" />
                 <span>Google Play Billing · Modo Teste</span>
               </div>
               <button
@@ -897,7 +1028,7 @@ export const WorkbenchPanels: React.FC<WorkbenchPanelsProps> = ({
                 }}
                 className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-white transition-colors"
               >
-                <X className="h-4 w-4" />
+                <CloseCrossIcon className="h-4 w-4" />
               </button>
             </div>
 

@@ -42,6 +42,56 @@ export interface GliderSkin {
   flutterAccentHex: string;
 }
 
+export type GameModeId = 'classic' | 'crystal_rain' | 'turbo_chaos' | 'zeus_storm';
+
+export interface GameModeDef {
+  id: GameModeId;
+  label: string;
+  shortLabel: string;
+  description: string;
+  scoreMultiplier: number;
+  shardBonusMultiplier: number;
+  accentColor: string;
+}
+
+export interface BiomeDef {
+  id: string;
+  name: string;
+  skyTop: string;
+  skyMid: string;
+  skyBottom: string;
+  veilTop: string;
+  veilMid: string;
+  veilBottom: string;
+  cloudTop: string;
+  cloudMid: string;
+  cloudBottom: string;
+  sunCore: string;
+  sunMid: string;
+  sunEdge: string;
+  rayColor: string;
+  starDensityBoost: number;
+  ambientLightning: boolean;
+}
+
+export type UpgradeId = 'magnet' | 'dash' | 'fever' | 'startShield';
+
+export interface PlayerUpgrades {
+  magnet: number;
+  dash: number;
+  fever: number;
+  startShield: number;
+}
+
+export interface UpgradeDef {
+  id: UpgradeId;
+  name: string;
+  subtitle: string;
+  maxLevel: number;
+  costs: number[];
+  effectPerLevel: string;
+}
+
 export interface RunSummary {
   score: number;
   distance: number;
@@ -51,7 +101,9 @@ export interface RunSummary {
   reachedSun: boolean;
   maxCombo: number;
   nearMisses: number;
+  portalsPassed: number;
   obstaclesDodged: number;
+  modeId: GameModeId;
   isNewBest: boolean;
   newlyCompletedMissions: string[];
 }
@@ -62,7 +114,7 @@ export interface MissionDef {
   description: string;
   target: number;
   reward: number;
-  metric: 'distance' | 'shards' | 'combo' | 'nearMisses' | 'reachedSun';
+  metric: 'distance' | 'shards' | 'combo' | 'nearMisses' | 'reachedSun' | 'portals';
 }
 
 export interface PlayerProgress {
@@ -70,10 +122,181 @@ export interface PlayerProgress {
   bestDistance: number;
   totalShards: number;
   gamesPlayed: number;
+  sunStreak: number;
+  bestStreak: number;
   unlockedSkins: string[];
   selectedSkinId: string;
   soundEnabled: boolean;
   completedMissionIds: string[];
+  upgrades: PlayerUpgrades;
+}
+
+export const DEFAULT_UPGRADES: PlayerUpgrades = {
+  magnet: 0,
+  dash: 0,
+  fever: 0,
+  startShield: 0,
+};
+
+export const UPGRADES: UpgradeDef[] = [
+  {
+    id: 'magnet',
+    name: 'Ímã Solar Aprimorado',
+    subtitle: 'Aumenta a duração e o alcance de atração dos cristais',
+    maxLevel: 3,
+    costs: [25, 55, 95],
+    effectPerLevel: '+1,5s de duração e +28px de alcance por nível',
+  },
+  {
+    id: 'dash',
+    name: 'Recarga das Asas',
+    subtitle: 'Reduz o tempo de espera do Impulso Solar',
+    maxLevel: 3,
+    costs: [30, 65, 110],
+    effectPerLevel: '-0,45s de recarga do Impulso por nível',
+  },
+  {
+    id: 'fever',
+    name: 'Chama da Fúria',
+    subtitle: 'Prolonga o Modo Fúria Solar 2x e acelera sua carga',
+    maxLevel: 3,
+    costs: [35, 70, 120],
+    effectPerLevel: '+1,1s de Fúria e +12% de carga por nível',
+  },
+  {
+    id: 'startShield',
+    name: 'Bênção de Atena',
+    subtitle: 'Comece toda subida já protegido pelo Escudo Égide',
+    maxLevel: 1,
+    costs: [75],
+    effectPerLevel: 'Escudo inicial ativo em todas as partidas',
+  },
+];
+
+export const GAME_MODES: GameModeDef[] = [
+  {
+    id: 'classic',
+    label: 'Clássico',
+    shortLabel: 'Clássico',
+    description: 'Ascensão equilibrada rumo ao Sol com biomas progressivos',
+    scoreMultiplier: 1,
+    shardBonusMultiplier: 1,
+    accentColor: '#F59E0B',
+  },
+  {
+    id: 'crystal_rain',
+    label: 'Chuva de Cristais',
+    shortLabel: 'Cristais',
+    description: '2x mais formações de luz e Portais Solares (+25% pts)',
+    scoreMultiplier: 1.25,
+    shardBonusMultiplier: 1.2,
+    accentColor: '#FDE047',
+  },
+  {
+    id: 'turbo_chaos',
+    label: 'Caos Turbo',
+    shortLabel: 'Turbo',
+    description: 'Velocidade extrema e Fúria 1,6x mais rápida (+50% pts)',
+    scoreMultiplier: 1.5,
+    shardBonusMultiplier: 1.35,
+    accentColor: '#FB923C',
+  },
+  {
+    id: 'zeus_storm',
+    label: 'Fúria de Zeus',
+    shortLabel: 'Zeus',
+    description: 'Tempestades, Raios de Zeus e Ventos de Bóreas (+60% pts)',
+    scoreMultiplier: 1.6,
+    shardBonusMultiplier: 1.5,
+    accentColor: '#38BDF8',
+  },
+];
+
+export const BIOMES: BiomeDef[] = [
+  {
+    id: 'olympus_dawn',
+    name: 'Amanhecer do Olimpo',
+    skyTop: '#0F1B3D',
+    skyMid: '#27305A',
+    skyBottom: '#784852',
+    veilTop: 'rgba(12, 16, 36, 0.30)',
+    veilMid: 'rgba(20, 18, 42, 0.08)',
+    veilBottom: 'rgba(18, 16, 34, 0.22)',
+    cloudTop: '254, 243, 199',
+    cloudMid: '253, 186, 116',
+    cloudBottom: '91, 61, 112',
+    sunCore: '#FFFFFF',
+    sunMid: '#FDE047',
+    sunEdge: '#F59E0B',
+    rayColor: '254, 240, 138',
+    starDensityBoost: 1,
+    ambientLightning: false,
+  },
+  {
+    id: 'blazing_sunset',
+    name: 'Pôr do Sol Flamejante',
+    skyTop: '#26102F',
+    skyMid: '#6E223D',
+    skyBottom: '#C2532B',
+    veilTop: 'rgba(42, 12, 34, 0.42)',
+    veilMid: 'rgba(124, 34, 46, 0.22)',
+    veilBottom: 'rgba(180, 72, 24, 0.28)',
+    cloudTop: '254, 215, 170',
+    cloudMid: '251, 113, 133',
+    cloudBottom: '88, 28, 66',
+    sunCore: '#FFFBEB',
+    sunMid: '#FB923C',
+    sunEdge: '#EA580C',
+    rayColor: '251, 146, 60',
+    starDensityBoost: 1.1,
+    ambientLightning: false,
+  },
+  {
+    id: 'zeus_tempest',
+    name: 'Tempestade de Zeus',
+    skyTop: '#080D1F',
+    skyMid: '#18244A',
+    skyBottom: '#2B2B5C',
+    veilTop: 'rgba(8, 14, 38, 0.62)',
+    veilMid: 'rgba(22, 36, 78, 0.44)',
+    veilBottom: 'rgba(15, 23, 52, 0.56)',
+    cloudTop: '186, 230, 253',
+    cloudMid: '99, 102, 241',
+    cloudBottom: '23, 28, 62',
+    sunCore: '#F0F9FF',
+    sunMid: '#7DD3FC',
+    sunEdge: '#38BDF8',
+    rayColor: '125, 211, 252',
+    starDensityBoost: 1.25,
+    ambientLightning: true,
+  },
+  {
+    id: 'golden_cosmos',
+    name: 'Cosmos Dourado',
+    skyTop: '#050714',
+    skyMid: '#1A133B',
+    skyBottom: '#3B1E54',
+    veilTop: 'rgba(6, 7, 22, 0.68)',
+    veilMid: 'rgba(34, 18, 68, 0.48)',
+    veilBottom: 'rgba(28, 16, 48, 0.52)',
+    cloudTop: '224, 231, 255',
+    cloudMid: '167, 139, 250',
+    cloudBottom: '39, 25, 76',
+    sunCore: '#FFFFFF',
+    sunMid: '#FEF08A',
+    sunEdge: '#A855F7',
+    rayColor: '233, 213, 255',
+    starDensityBoost: 1.9,
+    ambientLightning: false,
+  },
+];
+
+export function getBiomeForSunLevel(sunLevel: number, modeId: GameModeId = 'classic'): BiomeDef {
+  if (modeId === 'zeus_storm') {
+    return BIOMES[2];
+  }
+  const idx = Math.max(0, sunLevel - 1) % BIOMES.length;
+  return BIOMES[idx];
 }
 
 export const DEFAULT_PHYSICS: PhysicsConfig = {
@@ -244,6 +467,14 @@ export const MISSIONS: MissionDef[] = [
     metric: 'reachedSun',
   },
   {
+    id: 'portals_3',
+    title: 'Mestre dos Portais',
+    description: 'Atravesse 3 Portais Solares em uma única subida',
+    target: 3,
+    reward: 45,
+    metric: 'portals',
+  },
+  {
     id: 'shards_15',
     title: 'Coletor Solar',
     description: 'Recolha 15 pontos de luz em uma única subida',
@@ -274,8 +505,11 @@ export const INITIAL_PROGRESS: PlayerProgress = {
   bestDistance: 0,
   totalShards: 15,
   gamesPlayed: 0,
+  sunStreak: 0,
+  bestStreak: 0,
   unlockedSkins: ['origami_sol'],
   selectedSkinId: 'origami_sol',
   soundEnabled: true,
   completedMissionIds: [],
+  upgrades: { ...DEFAULT_UPGRADES },
 };
